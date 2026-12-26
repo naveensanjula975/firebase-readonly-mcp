@@ -2,7 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import TYPE_CHECKING, Protocol
+from collections.abc import Awaitable
+from typing import TYPE_CHECKING, Protocol, cast
 
 from app.core.exceptions import ServiceError
 
@@ -54,7 +55,9 @@ class RedisLimiter:
 
         try:
             async with asyncio.timeout(3):
-                count = await self.redis.eval(INCREMENT, 1, f"firestore:{self.project}:{client}")
+                # Redis shares command annotations between sync and async clients.
+                result = self.redis.eval(INCREMENT, 1, f"firestore:{self.project}:{client}")
+                count = await cast(Awaitable[int], result)
         except (TimeoutError, RedisError):
             raise ServiceError(503, "rate_limiter_unavailable") from None
         _enforce(int(count), self.maximum)

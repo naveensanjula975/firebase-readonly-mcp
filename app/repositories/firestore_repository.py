@@ -6,6 +6,7 @@ from typing import TypeVar
 
 from google.api_core import exceptions as gcp
 from google.cloud.firestore_v1 import AsyncClient, AsyncQuery
+from google.cloud.firestore_v1.async_aggregation import AsyncAggregationQuery
 from google.cloud.firestore_v1.base_query import FieldFilter
 
 from app.core.config import Settings
@@ -78,11 +79,12 @@ class FirestoreRepository:
         self, read: Read, operation: Operation, field: str | None, cap: int
     ) -> int | float | None:
         query = self._query(read).limit(cap + 1)
-        aggregate = query.count(alias="matched")
+        aggregate = AsyncAggregationQuery(query)
+        aggregate.count(alias="matched")
         if field and operation == "sum":
-            aggregate = aggregate.sum(field, alias="metric")
+            aggregate.sum(field, alias="metric")
         elif field and operation == "average":
-            aggregate = aggregate.avg(field, alias="metric")
+            aggregate.avg(field, alias="metric")
         rows = await self._run(lambda: aggregate.get(retry=None, timeout=self.timeout))
         values = {item.alias: item.value for row in rows for item in row}
         matched = values.get("matched")

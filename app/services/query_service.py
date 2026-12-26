@@ -23,7 +23,9 @@ class QueryService:
             raise Forbidden()
         if len(filters) > policy.max_filters:
             raise InvalidQuery()
-        predicates, sort = validate_filters(filters, policy.fields, policy.supported_filters(), order_by)
+        predicates, sort = validate_filters(
+            filters, policy.fields, policy.get_supported_filters(), order_by
+        )
         return Read(collection, tuple(policy.fields), predicates, sort, direction == "desc")
 
     async def count(self, request: CountInput) -> Aggregate:

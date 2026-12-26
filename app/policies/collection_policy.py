@@ -33,7 +33,7 @@ class CollectionPolicy(BaseModel):
             raise ValueError("Numeric aggregations require approved fields")
         return self
 
-    def supported_filters(self) -> dict[str, list[str]]:
+    def get_supported_filters(self) -> dict[str, list[str]]:
         result = {}
         for name in self.filterable_fields:
             choices = operators(self.fields[name])

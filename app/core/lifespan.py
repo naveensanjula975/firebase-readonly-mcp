@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable
 from contextlib import AsyncExitStack, asynccontextmanager
+from typing import cast
 
 import httpx
 from fastapi import FastAPI
@@ -42,7 +43,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 )
                 stack.push_async_callback(redis.aclose)
                 async with asyncio.timeout(5):
-                    await redis.ping()
+                    await cast(Awaitable[bool], redis.ping())
             except Exception:
                 raise RuntimeError("Shared rate limiter startup failed") from None
             limiter = RedisLimiter(redis, settings.rate_limit_per_minute, settings.firebase_project_id)

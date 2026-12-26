@@ -28,6 +28,6 @@ class CollectionService:
         policy = self.require(request.collection)
         return Description(
             collection=request.collection,
-            supported_filters=policy.supported_filters(),
+            supported_filters=policy.get_supported_filters(),
             **policy.model_dump(),
         )

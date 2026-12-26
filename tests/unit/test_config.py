@@ -62,7 +62,8 @@ def test_invalid_policy(change):
 
 
 def test_policy_loader(tmp_path):
-    assert "active" in load_policies(Path("config/collections.json"))["products"].supported_filters()
+    products = load_policies(Path("config/collections.json"))["products"]
+    assert "active" in products.get_supported_filters()
     file = tmp_path / "policy.json"
     for invalid in ('{"a": {}, "a": {}}', '{}', '{"a/b": {}}'):
         file.write_text(invalid)

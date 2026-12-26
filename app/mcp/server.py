@@ -41,7 +41,7 @@ def mount_mcp(app: FastAPI, settings: Settings) -> StreamableHTTPSessionManager:
     async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
         return await dispatch(app.state.services, name, arguments)
 
-    server.list_tools()(list_tools)
+    server.list_tools()(list_tools)  # type: ignore[no-untyped-call]
     # Shared strict Pydantic validation avoids echoing offending values in SDK errors.
     server.call_tool(validate_input=False)(call_tool)
     manager = StreamableHTTPSessionManager(

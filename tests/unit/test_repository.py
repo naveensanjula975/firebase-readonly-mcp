@@ -35,20 +35,32 @@ async def test_native_cap(settings, monkeypatch):
     repo = FirestoreRepository(MagicMock(), settings)
     query = MagicMock()
     monkeypatch.setattr(repo, "_query", lambda read: query)
-    query.limit.return_value.count.return_value.get = AsyncMock(
+    aggregate = MagicMock()
+    monkeypatch.setattr(
+        "app.repositories.firestore_repository.AsyncAggregationQuery", aggregate
+    )
+    aggregate.return_value.get = AsyncMock(
         return_value=[[MagicMock(alias="matched", value=101)]]
     )
     with pytest.raises(ServiceError, match="aggregation_limit_exceeded"):
         await repo.aggregate(Read("products", ("price",)), "count", None, 100)
     query.limit.assert_called_once_with(101)
+    aggregate.assert_called_once_with(query.limit.return_value)
+    aggregate.return_value.count.assert_called_once_with(alias="matched")
 
 
 async def test_empty_average(settings, monkeypatch):
     repo = FirestoreRepository(MagicMock(), settings)
     query = MagicMock()
     monkeypatch.setattr(repo, "_query", lambda read: query)
-    query.limit.return_value.count.return_value.avg.return_value.get = AsyncMock(
+    aggregate = MagicMock()
+    monkeypatch.setattr(
+        "app.repositories.firestore_repository.AsyncAggregationQuery", aggregate
+    )
+    aggregate.return_value.get = AsyncMock(
         return_value=[[MagicMock(alias="matched", value=0.0), MagicMock(alias="metric", value=0)]]
     )
     result = await repo.aggregate(Read("products", ("price",)), "average", "price", 10)
     assert result is None
+    aggregate.return_value.count.assert_called_once_with(alias="matched")
+    aggregate.return_value.avg.assert_called_once_with("price", alias="metric")

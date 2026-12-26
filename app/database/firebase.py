@@ -21,14 +21,14 @@ def _reader_credentials(settings: Settings) -> Credentials:
     account = settings.firestore_reader_service_account
     if settings.firestore_auth_mode == "impersonation":
         source, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
-        reader: Credentials = impersonated_credentials.Credentials(
+        reader: Credentials = impersonated_credentials.Credentials(  # type: ignore[no-untyped-call]
             source_credentials=source, target_principal=account, target_scopes=SCOPES, lifetime=1800
         )
     elif settings.firestore_auth_mode == "attached":
-        reader = compute_engine.Credentials(scopes=SCOPES)
+        reader = compute_engine.Credentials(scopes=SCOPES)  # type: ignore[no-untyped-call]
     else:
         raise RuntimeError("Cloud credentials requested in emulator mode")
-    reader.refresh(Request())
+    reader.refresh(Request())  # type: ignore[no-untyped-call]
     if getattr(reader, "service_account_email", None) != account:
         raise RuntimeError("Unexpected reader identity")
     return reader
@@ -42,7 +42,7 @@ async def firestore_client(settings: Settings) -> AsyncIterator[AsyncClient]:
     emulator = settings.firestore_auth_mode == "emulator"
     credentials: Credentials
     if emulator:
-        credentials = AnonymousCredentials()
+        credentials = AnonymousCredentials()  # type: ignore[no-untyped-call]
         os.environ["FIRESTORE_EMULATOR_HOST"] = settings.firestore_emulator_host
     else:
         try:
