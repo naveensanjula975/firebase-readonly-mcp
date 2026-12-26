@@ -43,6 +43,13 @@ class Boundaries(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ServiceError):
                 serialize(value, kind)
 
+    def test_unicode_cursor_fits_the_request_schema(self):
+        cursors = Cursors("x" * 32, 60)
+        position = Position("x" * 128, "🌿" * 256)
+        token = cursors.issue(position, ["reader"])
+        self.assertLessEqual(len(token), 4096)
+        self.assertEqual(cursors.verify(token, ["reader"]), position)
+
     def test_signed_cursor(self):
         cursors = Cursors("x" * 32, 10)
         position = Position("p1", 10.5)

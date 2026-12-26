@@ -16,7 +16,9 @@ def _encode(raw: bytes) -> str:
 
 
 def _digest(value: object) -> bytes:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+    return json.dumps(
+        value, sort_keys=True, separators=(",", ":"), allow_nan=False, ensure_ascii=False
+    ).encode()
 
 
 class Cursors:
