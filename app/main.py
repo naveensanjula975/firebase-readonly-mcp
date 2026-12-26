@@ -52,6 +52,7 @@ if __name__ == "__main__":
     config = Settings()
     uvicorn.run(
         create_app(config), host=config.app_host, port=int(os.getenv("PORT", config.app_port)),
-        access_log=False, proxy_headers=True,
-        forwarded_allow_ips=os.getenv("FORWARDED_ALLOW_IPS", ""),
+        access_log=False, proxy_headers=bool(config.forwarded_allow_ips),
+        forwarded_allow_ips=config.forwarded_allow_ips,
+        server_header=False, timeout_graceful_shutdown=45,
     )

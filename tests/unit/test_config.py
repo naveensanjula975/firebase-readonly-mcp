@@ -18,6 +18,9 @@ def validate(settings, **overrides):
     {"mcp_api_key": ""}, {"mcp_api_key": "s" * 40}, {"max_page_size": 51},
     {"max_page_size": 5}, {"allowed_hosts": ["*"]}, {"allowed_origins": ["null"]},
     {"auth_mode": "oauth"}, {"firestore_auth_mode": "attached"},
+    {"forwarded_allow_ips": "*"}, {"forwarded_allow_ips": "0.0.0.0/0"},
+    {"request_body_timeout_seconds": 0}, {"allowed_origins": ["http://localhost:75000"]},
+    {"redis_enabled": True, "redis_url": "redis://127.0.0.1/0?ssl_cert_reqs=none"},
     {"mcp_path": "/health"}, {"redis_enabled": True, "redis_url": "http://host"},
 ])
 def test_config(settings, bad):

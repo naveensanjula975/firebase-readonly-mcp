@@ -13,6 +13,7 @@ def settings(monkeypatch):
     for key in Settings.model_fields:
         monkeypatch.delenv(key.upper(), raising=False)
     monkeypatch.delenv("GOOGLE_APPLICATION_CREDENTIALS", raising=False)
+    monkeypatch.delenv("K_SERVICE", raising=False)
     return Settings(_env_file=None, mcp_api_key="m" * 40, cursor_signing_key="s" * 40)
 
 

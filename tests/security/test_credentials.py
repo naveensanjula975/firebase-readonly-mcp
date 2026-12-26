@@ -38,3 +38,16 @@ def test_reader_identity_must_match(cloud, monkeypatch):
         firebase._reader_credentials(attached)
     reader.service_account_email = attached.firestore_reader_service_account
     assert firebase._reader_credentials(attached) is reader
+
+
+async def test_cloud_authentication_failure_is_sanitized(cloud, monkeypatch):
+    failure = MagicMock(side_effect=RuntimeError("private_provider_response"))
+    client = MagicMock()
+    monkeypatch.setattr(firebase, "_reader_credentials", failure)
+    monkeypatch.setattr(firebase, "AsyncClient", client)
+    with pytest.raises(RuntimeError, match="reader authentication failed") as error:
+        async with firebase.firestore_client(cloud):
+            pytest.fail("failed credentials must stop startup")
+    assert "private_provider_response" not in str(error.value)
+    assert error.value.__suppress_context__
+    client.assert_not_called()

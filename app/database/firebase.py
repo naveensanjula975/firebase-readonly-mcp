@@ -12,6 +12,7 @@ from google.auth.transport.requests import Request
 from google.cloud.firestore_v1 import AsyncClient
 
 from app.core.config import Settings
+from app.database.target import validate_target
 
 SCOPES = ["https://www.googleapis.com/auth/datastore"]
 
@@ -36,6 +37,7 @@ def _reader_credentials(settings: Settings) -> Credentials:
 @asynccontextmanager
 async def firestore_client(settings: Settings) -> AsyncIterator[AsyncClient]:
     # The SDK reads this process variable, not Pydantic's dotenv file.
+    validate_target(settings)
     previous = os.environ.get("FIRESTORE_EMULATOR_HOST")
     emulator = settings.firestore_auth_mode == "emulator"
     credentials: Credentials
@@ -43,9 +45,12 @@ async def firestore_client(settings: Settings) -> AsyncIterator[AsyncClient]:
         credentials = AnonymousCredentials()
         os.environ["FIRESTORE_EMULATOR_HOST"] = settings.firestore_emulator_host
     else:
-        if previous or os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-            raise RuntimeError("Unexpected cloud credential or emulator override")
-        credentials = await asyncio.to_thread(_reader_credentials, settings)
+        try:
+            async with asyncio.timeout(20):
+                credentials = await asyncio.to_thread(_reader_credentials, settings)
+        except Exception:
+            # Authentication providers can include sensitive response bodies in exceptions.
+            raise RuntimeError("Firestore reader authentication failed") from None
         # An explicitly empty environment variable can still trigger SDK emulator detection.
         os.environ.pop("FIRESTORE_EMULATOR_HOST", None)
     try:
