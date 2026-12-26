@@ -1,0 +1,59 @@
+[project]
+name = "firebase-readonly-mcp"
+version = "0.1.0"
+description = "Policy-controlled read-only Firestore tools for MCP and REST"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.156.5",
+    "google-auth==2.63.7",
+    "google-cloud-firestore==2.34.3",
+    "httpx==0.28.1",
+    "mcp==1.27.2",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.4",
+    "pyjwt[crypto]==2.15.1",
+    "redis==7.4.0",
+    "structlog==26.1.0",
+    "uvicorn==0.58.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy==1.19.1",
+    "pytest==9.0.2",
+    "pytest-asyncio==1.3.0",
+    "pytest-cov==7.0.0",
+    "ruff==0.15.7",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+markers = ["emulator: needs the isolated loopback Firebase Emulator"]
+
+[tool.coverage.run]
+source = ["app.services", "app.middleware", "app.policies", "app.core.security", "app.core.rate_limiter", "app.utils"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "ASYNC"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["app", "scripts"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["google.*", "grpc.*"]
+ignore_missing_imports = true

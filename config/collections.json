@@ -1,0 +1,29 @@
+{
+  "products": {
+    "description": "Approved product information",
+    "fields": {
+      "name": "string",
+      "price": "number",
+      "category": "string",
+      "active": "boolean",
+      "created_at": "datetime",
+      "tags": "string[]"
+    },
+    "filterable_fields": ["category", "active", "price", "created_at", "tags"],
+    "sortable_fields": ["price", "created_at"],
+    "aggregatable_fields": ["price"],
+    "allowed_aggregations": ["count", "sum", "average"],
+    "max_filters": 4,
+    "max_limit": 50
+  },
+  "orders": {
+    "description": "Approved order metrics without customer details",
+    "fields": {"status": "string", "total": "number", "created_at": "datetime"},
+    "filterable_fields": ["status", "total", "created_at"],
+    "sortable_fields": ["total", "created_at"],
+    "aggregatable_fields": ["total"],
+    "allowed_aggregations": ["count", "sum", "average"],
+    "max_filters": 3,
+    "max_limit": 50
+  }
+}
