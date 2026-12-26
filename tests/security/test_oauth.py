@@ -58,6 +58,44 @@ async def test_https_and_docs(oauth, reader, monkeypatch):
     async with app.router.lifespan_context(app), httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://localhost"
     ) as client:
+        assert (await client.get("/health")).status_code == 403
+        assert (await client.get("https://localhost/health")).status_code == 200
+        assert (await client.get("http://127.0.0.1/health")).status_code == 200
         assert (await client.post("/mcp", json={})).status_code == 403
         assert (await client.get("https://localhost/ready")).status_code == 401
         assert all(route.path != "/docs" for route in app.routes)
+
+
+@pytest.mark.parametrize("body", [
+    b'{"keys":[]}', b'{"keys":[{"kty":"RSA","kid":"bad"}]}', b" " * 262145,
+])
+async def test_invalid_jwks_fails_closed(oauth, body):
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=body))
+    async with httpx.AsyncClient(transport=transport) as http:
+        with pytest.raises(ServiceError, match="identity_provider_unavailable"):
+            await Authenticator(oauth, http)._key("bad")
+
+
+async def test_oauth_boundary_for_both_transports(oauth, reader):
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    claims = dict(
+        iss=oauth.jwt_issuer, sub="synthetic-reader", aud=oauth.jwt_audience,
+        exp=int(time.time()) + 120, scope=oauth.read_scope,
+    )
+    app = create_app(oauth, reader)
+    async with app.router.lifespan_context(app), httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="https://localhost"
+    ) as client:
+        app.state.auth.keys = {"one": key.public_key()}
+        app.state.auth.expires = time.monotonic() + 60
+        for change, expected in (({"exp": 1}, 401), ({"scope": "other"}, 403), ({}, 200)):
+            token = jwt.encode(claims | change, key, algorithm="RS256", headers={"kid": "one"})
+            client.headers["Authorization"] = "Bearer " + token
+            client.headers["Accept"] = "application/json, text/event-stream"
+            assert (await client.get("/api/v1/collections")).status_code == expected
+            reply = await client.post(
+                "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+            )
+            assert reply.status_code == expected
+            if expected == 200:
+                assert len(reply.json()["result"]["tools"]) == 7
