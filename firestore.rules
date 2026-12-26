@@ -1,0 +1,9 @@
+rules_version = '2';
+// Local emulator only. Never deploy this file to an existing project.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
