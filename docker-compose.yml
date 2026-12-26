@@ -1,0 +1,29 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      APP_HOST: 0.0.0.0
+      APP_ENV: development
+      APP_PORT: "8000"
+      FIREBASE_PROJECT_ID: demo-firebase-mcp
+      FIRESTORE_AUTH_MODE: emulator
+      FIRESTORE_EMULATOR_HOST: host.docker.internal:8080
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp
+    restart: on-failure:3
+  redis:
+    image: redis:7.4-alpine
+    profiles: [redis]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 5

@@ -1,0 +1,39 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"
+          python-version: "3.12"
+      - name: Resolve once on a checkout without a lock
+        run: make uv.lock
+      - uses: actions/upload-artifact@v4
+        with:
+          name: uv-lock
+          path: uv.lock
+      - run: uv sync --locked
+      - run: make lint
+      - run: make typecheck
+      - name: Unit, security, REST and MCP tests with coverage
+        run: make test
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Firestore emulator integration
+        run: npx --yes firebase-tools@15.4.0 emulators:exec --only firestore --project demo-firebase-mcp "make test-integration"
+      - name: Check non-root runtime image
+        run: |
+          docker build -t firebase-reader:ci .
+          test "$(docker inspect -f '{{.Config.User}}' firebase-reader:ci)" = "10001:10001"
