@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.policies.field_policy import FieldType, operators, public_name
-
-Operation = Literal["count", "sum", "average"]
+from app.policies.field_policy import FieldType, Operation, operators, public_name
 
 
 class CollectionPolicy(BaseModel):

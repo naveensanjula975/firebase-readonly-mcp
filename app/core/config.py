@@ -13,7 +13,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 def _https_url(value: str) -> bool:
     url = urlsplit(value)
     return bool(
-        url.scheme == "https" and url.hostname and not url.username
+        url.scheme == "https" and url.hostname and "@" not in url.netloc
         and not url.fragment and not url.query and not any(c.isspace() for c in value)
     )
 
@@ -73,11 +73,11 @@ class Settings(BaseSettings):
         for origin in self.allowed_origins:
             parsed = urlsplit(origin)
             if (parsed.scheme not in ("http", "https") or not parsed.hostname
-                or parsed.username or "*" in origin or origin != f"{parsed.scheme}://{parsed.netloc}"
+                or "@" in parsed.netloc or "*" in origin or origin != f"{parsed.scheme}://{parsed.netloc}"
                 or (self.auth_mode == "oauth" and not _https_url(origin))):
                 raise ValueError("Invalid allowed origin")
         if self.auth_mode == "bearer":
-            if self.app_env != "development" or not re.fullmatch(r"[A-Za-z0-9._~+/-]{32,256}=*", token):
+            if self.app_env != "development" or not re.fullmatch(r"[A-Za-z0-9._~+/-]{32,256}={0,2}", token):
                 raise ValueError("Development requires a strong bearer token")
         elif (token or not self.jwt_audience.strip() or not _https_url(self.jwt_issuer)
               or not _https_url(self.jwt_jwks_url)):

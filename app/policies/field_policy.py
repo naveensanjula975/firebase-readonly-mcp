@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+Operation = Literal["count", "sum", "average"]
 FieldType = Literal["string", "number", "boolean", "datetime", "string[]"]
 IDENTIFIER = r"^[A-Za-z][A-Za-z0-9_]{0,63}$"
 DOCUMENT_ID = r"^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$"
@@ -10,7 +11,7 @@ SENSITIVE = re.compile(
     r"password|passwd|secret|token|credential|apikey|authorization|privatekey|"
     r"card|cvv|cvc|accountnumber|routingnumber|iban|ssn|email|phone|address|"
     r"birth|fullname|firstname|lastname|socialsecurity|personal|passport|taxid|"
-    r"session|cookie|refreshtoken|signature|pin$"
+    r"session|cookie|refreshtoken|signature|pin$|pwd|mobile|bank|billing|dob$|medical|residence"
 )
 
 
