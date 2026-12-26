@@ -1,6 +1,12 @@
 from app.core.exceptions import Forbidden
 from app.policies.collection_policy import CollectionPolicy
-from app.schemas.collection import CollectionInput, Collections, CollectionSummary, Description, Empty
+from app.schemas.collection import (
+    CollectionInput,
+    Collections,
+    CollectionSummary,
+    Description,
+    Empty,
+)
 
 
 class CollectionService:

@@ -5,7 +5,6 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.services import Services
 
-
 # Advertise the bearer scheme in OpenAPI. The outer ASGI boundary already enforced it.
 bearer = HTTPBearer(auto_error=False)
 
