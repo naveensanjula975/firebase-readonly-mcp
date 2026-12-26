@@ -1,24 +1,30 @@
 name: Verify
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.14.0"
           python-version: "3.12"
-      - name: Resolve once on a checkout without a lock
-        run: make uv.lock
+      - name: Check dependency-free security tests and shell syntax
+        run: make offline-check
+      - name: Resolve a candidate lock for review when missing
+        if: hashFiles('uv.lock') == ''
+        run: uv lock
       - uses: actions/upload-artifact@v4
         with:
           name: uv-lock
           path: uv.lock
+          if-no-files-found: error
       - run: uv sync --locked
       - run: make lint
       - run: make typecheck
@@ -33,7 +39,9 @@ jobs:
           java-version: "21"
       - name: Firestore emulator integration
         run: npx --yes firebase-tools@15.4.0 emulators:exec --only firestore --project demo-firebase-mcp "make test-integration"
-      - name: Check non-root runtime image
-        run: |
-          docker build -t firebase-reader:ci .
-          test "$(docker inspect -f '{{.Config.User}}' firebase-reader:ci)" = "10001:10001"
+      - name: Check shared limits against an isolated Redis instance
+        run: make test-redis
+      - name: Build and smoke-test the non-root image without external networking
+        run: make test-container
+      - name: Require a committed up-to-date dependency lock
+        run: make verify-lock

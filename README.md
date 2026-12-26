@@ -2,8 +2,8 @@
 
 A Python 3.12 service that lets Codex and other authenticated clients inspect approved Firestore data over REST or MCP Streamable HTTP. The server exposes seven read tools and eight HTTP operations. Collection discovery reads reviewed policy files. Documents and metrics come from Firestore.
 
-> **Verification status**
-> This checkout was prepared offline after the initial documentation review. Direct dependencies are pinned. The first connected `make setup` resolves the missing `uv.lock`. Review and commit that file before distributing an image. Run `make check`, `make test-integration` and `make docker-build` before deployment. See [verification notes](docs/verification.md).
+> **Release status**
+> The offline suite passes. Release verification is blocked by the missing `uv.lock`, Python 3.12 runtime and external dependencies. A connected `make setup` can resolve a candidate lock. Review it, commit it and run `make release-check` before considering deployment. See [verification notes](docs/verification.md).
 
 ## Design
 
@@ -88,9 +88,9 @@ Pydantic Settings loads `.env` from the working directory. Environment variables
 | --- | --- |
 | Local | `APP_ENV=development`, `APP_HOST=127.0.0.1`, `APP_PORT=8000`, `AUTH_MODE=bearer` |
 | Database | `demo-firebase-mcp`, `(default)`, `FIRESTORE_AUTH_MODE=emulator` |
-| Limits | 20 rows by default, 50 maximum, 10 seconds including queue time, 8 concurrent reads, 60 authenticated requests per minute per identity |
+| Limits | 20 rows by default, 50 maximum, 10 seconds per body upload, a separate 10 seconds per query including queue time, 8 concurrent reads, 60 authenticated requests per minute per identity |
 | Size and cost | 32 KiB body and URL limits, 512 KiB response, 10,000 matching rows per aggregate, 15-minute cursors |
-| Network | JSON arrays for `ALLOWED_HOSTS` and `ALLOWED_ORIGINS`. Empty origins disable browser-origin requests. Configure only trusted proxy peers via process environment `FORWARDED_ALLOW_IPS` |
+| Network | JSON arrays for `ALLOWED_HOSTS` and `ALLOWED_ORIGINS`. Empty origins disable browser-origin requests. Use `FORWARDED_ALLOW_IPS` for trusted IP addresses or restricted CIDRs. The default trusts no proxy |
 | Multiple replicas | Set `REDIS_ENABLED=true` and supply the shared `REDIS_URL`. Cloud environments require `rediss://` |
 | Cloud | Set `APP_ENV=staging` or `production`, pin the expected project separately, require OAuth and HTTPS, and clear emulator and static token settings |
 
@@ -100,16 +100,21 @@ Pydantic Settings loads `.env` from the working directory. Environment variables
 
 | Command | Purpose |
 | --- | --- |
+| `make offline-check` | Run dependency-free tests on Python 3.9+ and check shell syntax without downloads |
 | `make setup` | Resolve the initial lock if needed, sync with uv and initialize local secrets |
 | `make dev` | Start FastAPI and MCP using the validated settings |
-| `make test` | Run the non-emulator tests with a 90% coverage threshold over security, services, policy and utilities |
+| `make test` | Run the tests that need no external services with a 90% coverage threshold over security, services, policy and utilities |
 | `make test-mcp` | Exercise the official MCP client against the in-process ASGI app |
 | `make emulator`, `make test-integration` | Start an isolated emulator, then seed and test it from another terminal |
 | `make lint`, `make format`, `make typecheck` | Run Ruff checks, apply formatting or check types with Mypy |
-| `make check` | Run lint, type checks and the non-emulator suite |
+| `make check` | Run lint, type checks and the tests that need no external services |
+| `make verify-lock` | Require a committed, unmodified and current dependency lock |
+| `make test-redis` | Verify shared counters with two clients and a disposable Redis container |
+| `make test-container` | Build the image, start its default entry point and test real REST and MCP connections in an isolated container |
+| `make release-check` | Check the lock, sync, run quality checks and exercise the emulator, Redis and runtime image |
 | `make docker-build`, `make docker-up`, `make docker-down` | Build, start or stop the development stack |
 
-Integration tests assume a fresh emulator without extra records. CI uses `emulators:exec`. Production tests and IAM changes are excluded.
+Integration tests assume a fresh emulator without extra records. Stop a manually started emulator before running `make release-check`. CI uses `emulators:exec` and requires a committed lock even if a candidate was generated for testing. Production tests and IAM changes are excluded.
 
 ## Deployment and limits
 

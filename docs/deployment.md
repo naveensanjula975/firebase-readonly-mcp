@@ -23,14 +23,18 @@ docker compose --profile redis up -d --build api
 make docker-down
 ```
 
+## Release checks
+
+Run `make release-check` from a checkout containing the reviewed lock. It needs Python 3.12, uv, Node, Java and Docker. Use an idle emulator port 8080. The test suite uses synthetic data exclusively. Container tests start disposable containers and publish only Redis on a random loopback port. The application image runs with its real entry point on a read-only filesystem with external networking disabled. The smoke test verifies authentication, MCP initialization, read-only annotations and matching REST and MCP collection discovery. The separate emulator suite verifies database operations.
+
 ## Private Cloud Run checklist
 
 This repository does not provision infrastructure. Carry out cloud work only after authorization. Do not use the development Compose environment for cloud deployment.
 
 1. Complete [IAM review and staging checks](firebase.md). Use separate staging and production projects and policies. Audit every public field and ID. Build the image from a reviewed lock and code revision, scan it and deploy by immutable digest.
-2. Configure Cloud Run with a named dedicated Firestore reader as the runtime service account. Use `FIRESTORE_AUTH_MODE=attached`. Keep unauthenticated invocation disabled. Restrict ingress and grant Cloud Run Invoker only to the approved gateway identity. Keep deployment permissions separate from the runtime identity.
+2. Configure Cloud Run with a named dedicated Firestore reader as the runtime service account. Use `FIRESTORE_AUTH_MODE=attached`. A process with the Cloud Run `K_SERVICE` variable rejects emulator and impersonation modes before loading credentials. Keep unauthenticated invocation disabled. Restrict ingress and grant Cloud Run Invoker only to the approved gateway identity. Keep deployment permissions separate from the runtime identity.
 3. Set the [cloud environment](firebase.md#cloud-prerequisites) including `APP_ENV`, expected project and database, reader email, `AUTH_MODE=oauth`, issuer, audience and JWKS. Set the emulator variable empty. Do not supply a static bearer key or ADC file. Inject `CURSOR_SIGNING_KEY` and the authenticated TLS `REDIS_URL` from Secret Manager with access limited to those secrets. Set `REDIS_ENABLED=true` for multiple replicas.
-4. Leave `APP_HOST=0.0.0.0` inside the container. The entry point honors Cloud Run's `PORT` variable. Use a managed HTTPS endpoint. The trusted ingress must replace incoming forwarded headers. Set `FORWARDED_ALLOW_IPS` only for verified proxy peers. Uvicorn ignores proxy headers by default in this project. Allow only the actual upstream Host header and reviewed HTTPS origins. Verify that direct callers cannot forge the scheme.
+4. Leave `APP_HOST=0.0.0.0` inside the container. The entry point honors Cloud Run's `PORT` variable. Use a managed HTTPS endpoint. The trusted ingress must replace incoming forwarded headers. Set `FORWARDED_ALLOW_IPS` only for verified proxy peer IPs or restricted networks. A wildcard fails validation. Uvicorn ignores proxy headers by default in this project. Allow only the actual upstream Host header and reviewed HTTPS origins. Verify that direct callers cannot forge the scheme.
 5. Set memory, concurrency, min/max instances, request timeouts and quotas to match the connection and read budgets. Use a TCP startup probe or configure the allowed Host for `/health`. Check authenticated readiness separately. Monitor response size rejections, latency, denied calls, index errors and billing. Roll back to a reviewed image and secret version if validation fails.
 
 ## Authenticated Codex access

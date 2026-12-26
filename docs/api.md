@@ -46,6 +46,7 @@ REST errors include a stable `error` code and `request_id`. For example, an inac
 | 401 | Missing, invalid or expired bearer token |
 | 403 | Scope, policy, origin or HTTPS requirement failed |
 | 404 | Missing document or unrecognized path |
+| 408 | The request body exceeded its upload deadline |
 | 413 / 415 | Request too large or unsupported content type |
 | 422 | Invalid arguments, unsupported combination, missing index or aggregate cap |
 | 429 | Rate limit reached. Observe `Retry-After` |
