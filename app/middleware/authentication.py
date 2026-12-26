@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import re
 import time
 from typing import Any
 
@@ -9,8 +8,10 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import Settings
-from app.core.exceptions import Forbidden, ServiceError
+from app.core.exceptions import ServiceError
+from app.core.network import check_authority
 from app.middleware.audit import audit
+from app.middleware.body import bounded_receive, content_length
 from app.middleware.request_id import AuditContext, current
 from app.schemas.response import ErrorResponse
 
@@ -27,29 +28,6 @@ def error_response(error: ServiceError) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=error.status, headers=headers)
 
 
-async def bounded_receive(receive: Receive, maximum: int) -> Receive:
-    data = bytearray()
-    while True:
-        event = await receive()
-        if event["type"] == "http.disconnect":
-            raise ServiceError(400, "disconnected")
-        data.extend(event.get("body", b""))
-        if len(data) > maximum:
-            raise ServiceError(413, "request_too_large")
-        if not event.get("more_body", False):
-            break
-    pending = True
-
-    async def replay() -> Message:
-        nonlocal pending
-        if pending:
-            pending = False
-            return {"type": "http.request", "body": bytes(data), "more_body": False}
-        return await receive()
-
-    return replay
-
-
 class SecurityMiddleware:
     """One boundary for REST, docs and mounted ASGI applications."""
 
@@ -57,29 +35,36 @@ class SecurityMiddleware:
         self.app = app
         self.settings = settings
 
-    async def authorize(self, scope: Scope, context: AuditContext) -> None:
+    async def authorize(self, scope: Scope, context: AuditContext) -> int | None:
         cfg = self.settings
         headers = Headers(scope=scope)
         unique_headers = ("host", "origin", "authorization", "content-length", "content-type")
         if any(len(headers.getlist(k)) > 1 for k in unique_headers):
             raise ServiceError(400, "duplicate_header")
-        host = headers.get("host", "").lower()
-        if (not re.fullmatch(r"[a-z0-9.-]+(?::[0-9]{1,5})?", host)
-            or host.split(":")[0] not in cfg.allowed_hosts):
-            raise ServiceError(400, "invalid_host")
-        if "origin" in headers and headers["origin"] not in cfg.allowed_origins:
-            raise Forbidden()
+        check_authority(
+            headers.get("host", ""), headers.get("origin"), cfg.allowed_hosts, cfg.allowed_origins
+        )
+        if "content-length" in headers and "transfer-encoding" in headers:
+            raise ServiceError(400, "invalid_content_length")
+        expected = content_length(headers.get("content-length"), cfg.max_request_bytes)
         if len(scope.get("raw_path", b"")) + len(scope.get("query_string", b"")) > cfg.max_request_bytes:
             raise ServiceError(413, "request_too_large")
         path = scope["path"]
-        if path == "/health" and scope["method"] == "GET":
-            return
+        liveness = path == "/health" and scope["method"] == "GET"
         if cfg.auth_mode == "oauth" and scope["scheme"] != "https":
-            raise ServiceError(403, "https_required")
+            peer = scope.get("client")
+            local_probe = (
+                liveness and peer and peer[0] == "127.0.0.1"
+                and headers["host"].partition(":")[0] == "127.0.0.1"
+            )
+            if not local_probe:
+                raise ServiceError(403, "https_required")
+        if liveness:
+            return expected
         if cfg.app_env == "development" and path in {
             "/docs", "/docs/oauth2-redirect", "/openapi.json", "/redoc"
         }:
-            return
+            return expected
         state = scope["app"].state
         context.client = await state.auth.authenticate(headers.get("authorization", ""))
         await state.limiter.check(context.client)
@@ -89,6 +74,7 @@ class SecurityMiddleware:
             media = headers.get("content-type", "").split(";")[0].strip().lower()
             if media != "application/json" or "content-encoding" in headers:
                 raise ServiceError(415, "json_required")
+        return expected
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -115,8 +101,11 @@ class SecurityMiddleware:
                         body.extend(part)
 
             try:
-                await self.authorize(scope, context)
-                replay = await bounded_receive(receive, self.settings.max_request_bytes)
+                expected = await self.authorize(scope, context)
+                replay = await bounded_receive(
+                    receive, self.settings.max_request_bytes, expected,
+                    self.settings.request_body_timeout_seconds,
+                )
                 await self.app(scope, replay, collect)
                 if oversized:
                     raise ServiceError(502, "response_too_large")

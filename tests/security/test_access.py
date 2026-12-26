@@ -99,3 +99,37 @@ async def test_redis_fail_closed():
         await limiter.check("actor")
     with pytest.raises(ServiceError, match="rate_limiter_unavailable"):
         await limiter.check("actor")
+
+
+async def test_declared_size_and_chunked_limit(client, reader):
+    response = await client.post(
+        "/api/v1/query", content=b"{}", headers={"Content-Type": "application/json", "Content-Length": "3"}
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "invalid_content_length"
+
+    async def chunks():
+        yield b"x" * 20000
+        yield b"x" * 20000
+
+    response = await client.post("/api/v1/query", content=chunks(), headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+    reader.page.assert_not_called()
+
+
+async def test_mcp_failure_audit_excludes_payload(client, capsys, caplog):
+    payload = {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "query_documents", "arguments": {
+            "collection": "products",
+            "filters": [{"field": "private", "op": "==", "value": "sensitive_marker"}],
+        }},
+    }
+    response = await client.post(
+        "/mcp", json=payload, headers={"Accept": "application/json, text/event-stream"}
+    )
+    assert response.json()["result"]["isError"]
+    captured = capsys.readouterr()
+    logs = captured.out + captured.err + caplog.text
+    assert response.headers["x-request-id"] in logs
+    assert "sensitive_marker" not in logs + response.text
