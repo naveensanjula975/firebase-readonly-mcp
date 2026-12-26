@@ -32,10 +32,13 @@ package = false
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-markers = ["emulator: needs the isolated loopback Firebase Emulator"]
+markers = [
+    "emulator: needs the isolated loopback Firebase Emulator",
+    "redis: needs a disposable local Redis container",
+]
 
 [tool.coverage.run]
-source = ["app.services", "app.middleware", "app.policies", "app.core.security", "app.core.rate_limiter", "app.utils"]
+source = ["app.services", "app.middleware", "app.policies", "app.core.security", "app.core.network", "app.core.rate_limiter", "app.utils"]
 
 [tool.coverage.report]
 fail_under = 90

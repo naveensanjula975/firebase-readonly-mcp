@@ -36,11 +36,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.auth = Authenticator(settings, http)
         limiter: Limiter = LocalLimiter(settings.rate_limit_per_minute)
         if settings.redis_enabled:
-            redis = Redis.from_url(
-                settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2
-            )
-            stack.push_async_callback(redis.aclose)
-            await redis.ping()
+            try:
+                redis = Redis.from_url(
+                    settings.redis_url.get_secret_value(), socket_connect_timeout=2, socket_timeout=2
+                )
+                stack.push_async_callback(redis.aclose)
+                async with asyncio.timeout(5):
+                    await redis.ping()
+            except Exception:
+                raise RuntimeError("Shared rate limiter startup failed") from None
             limiter = RedisLimiter(redis, settings.rate_limit_per_minute, settings.firebase_project_id)
         app.state.limiter = limiter
         collections = CollectionService(policies)
